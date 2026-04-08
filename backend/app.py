@@ -59,14 +59,17 @@ async def github_webhook(payload: dict):
     repo_name = payload["repository"]["full_name"]
     pr_number = payload["number"]
     
-    # 2. 触发 Agent（这里可以异步运行，防止超时）
-    # 在实际面试项目中，你可以提到这里使用了 Celery 任务队列
-    review_result = run_code_review("target_file.py") # 简化逻辑：实际应先下载 PR 代码
+    full_output = ""
+    async for chunk in run_code_review_stream("test_buggy.py"): # 建议指向你测试的文件
+        if chunk["type"] in ["thought", "tool", "tool_output"]:
+            full_output += chunk["content"]
     
-    # 3. 将结果写回 GitHub
-    post_github_comment(repo_name, pr_number, review_result["output"])
-    
-    return {"status": "review_posted"}    
+    # 3. 将合并后的完整诊断报告发送到 GitHub
+    try:
+        post_github_comment(repo_name, pr_number, full_output)
+        return {"status": "review_posted"}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}  
 
 if __name__ == "__main__":
     import uvicorn
