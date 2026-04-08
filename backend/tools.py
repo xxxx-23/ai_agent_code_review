@@ -1,39 +1,17 @@
-# import os
-# import subprocess
-# from langchain.tools import tool
-
-# # 确保路径相对于项目根目录
-# BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-# @tool
-# def read_local_file(file_path: str) -> str:
-#     """读取本地文件内容。"""
-#     full_path = os.path.join(BASE_DIR, file_path)
-#     with open(full_path, 'r', encoding='utf-8') as f:
-#         return f.read()
-
-# @tool
-# def execute_python_code(file_path: str) -> str:
-#     """运行 Python 脚本并捕获 Traceback 错误。"""
-#     full_path = os.path.join(BASE_DIR, file_path)
-#     result = subprocess.run(['python', full_path], capture_output=True, text=True)
-#     if result.returncode == 0:
-#         return f"运行成功: {result.stdout}"
-#     return f"运行报错: {result.stderr}"
-
-# @tool
-# def write_local_file(file_path: str, content: str) -> str:
-#     """将修复后的代码写回文件。"""
-#     full_path = os.path.join(BASE_DIR, file_path)
-#     with open(full_path, 'w', encoding='utf-8') as f:
-#         f.write(content)
-#     return f"成功修复文件: {file_path}"
-import docker
 import os
+import subprocess
 from langchain.tools import tool
 
-# 初始化 Docker 客户端
-client = docker.from_env()
+# 确保路径相对于项目根目录
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+@tool
+def read_local_file(file_path: str) -> str:
+    """读取本地文件内容。"""
+    full_path = os.path.join(BASE_DIR, file_path)
+    with open(full_path, 'r', encoding='utf-8') as f:
+        return f.read()
+
 
 @tool
 def execute_python_code(file_path: str) -> str:
@@ -78,3 +56,11 @@ def execute_python_code(file_path: str) -> str:
 
     except Exception as e:
         return f"❌ 沙箱环境启动失败: {str(e)}"
+
+@tool
+def write_local_file(file_path: str, content: str) -> str:
+    """将修复后的代码写回文件。"""
+    full_path = os.path.join(BASE_DIR, file_path)
+    with open(full_path, 'w', encoding='utf-8') as f:
+        f.write(content)
+    return f"成功修复文件: {file_path}"

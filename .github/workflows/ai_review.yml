@@ -1,0 +1,31 @@
+name: AI Code Reviewer
+
+# 触发条件：当有新的 Pull Request 开启或代码更新时
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 获取完整历史以提取 Diff
+
+      - name: 发送数据到 AI 后端
+        # 注意：这里的 URL 需要是你服务器的公网地址或 ngrok 地址
+        run: |
+          curl -X POST "https://untritely-nonoptimistic-cannon.ngrok-free.dev/api/github/webhook" \
+          -H "Content-Type: application/json" \
+          -d '{
+            "action": "${{ github.event.action }}",
+            "number": ${{ github.event.number }},
+            "repository": { "full_name": "${{ github.repository }}" },
+            "pull_request": {
+              "title": "${{ github.event.pull_request.title }}",
+              "base_ref": "${{ github.event.pull_request.base.ref }}",
+              "head_ref": "${{ github.event.pull_request.head.ref }}"
+            }
+          }'
