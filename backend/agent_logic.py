@@ -9,7 +9,8 @@ from langchain.tools.retriever import create_retriever_tool
 from langchain_community.vectorstores import FAISS
 from langchain_huggingface import HuggingFaceEmbeddings
 # 新增：引入混合检索相关组件
-from langchain.retrievers import BM25Retriever, EnsembleRetriever
+from langchain_community.retrievers import BM25Retriever
+from langchain.retrievers import EnsembleRetriever
 from backend.tools import read_local_file, execute_python_code, write_local_file
 
 from langchain.retrievers import ContextualCompressionRetriever
