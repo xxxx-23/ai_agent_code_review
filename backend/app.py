@@ -7,6 +7,7 @@ import os
 
 # 导入我们新写的异步流式逻辑
 from .agent_logic import run_code_review_stream
+from .utils import post_github_comment
 
 app = FastAPI()
 

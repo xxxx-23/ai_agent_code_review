@@ -1,6 +1,10 @@
 import os
 import subprocess
+import docker
 from langchain.tools import tool
+
+# 初始化 Docker 客户端
+client = docker.from_env()
 
 # 确保路径相对于项目根目录
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

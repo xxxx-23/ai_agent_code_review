@@ -62,7 +62,7 @@ compression_retriever = ContextualCompressionRetriever(
 
 # 3. 封装工具
 retriever_tool = create_retriever_tool(
-    ensemble_retriever, # 使用混合检索器
+    compression_retriever, 
     "search_coding_standards",
     "用于高精度查询前端代码规范。该工具经过混合检索与重排序优化，能提供最准确的合规建议。"
 )
