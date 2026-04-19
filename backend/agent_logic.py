@@ -1,20 +1,17 @@
 import os
-import json
-import asyncio
+
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI
-from langchain.agents import AgentExecutor, create_tool_calling_agent
 from langchain import hub
+from langchain.agents import AgentExecutor, create_tool_calling_agent
+from langchain.retrievers import ContextualCompressionRetriever, EnsembleRetriever
+from langchain.retrievers.document_compressors import FlashrankRerank
 from langchain.tools.retriever import create_retriever_tool
+from langchain_community.retrievers import BM25Retriever
 from langchain_community.vectorstores import FAISS
 from langchain_huggingface import HuggingFaceEmbeddings
-# 新增：引入混合检索相关组件
-from langchain_community.retrievers import BM25Retriever
-from langchain.retrievers import EnsembleRetriever
-from backend.tools import read_local_file, execute_python_code, write_local_file
+from langchain_openai import ChatOpenAI
 
-from langchain.retrievers import ContextualCompressionRetriever
-from langchain.retrievers.document_compressors import FlashrankRerank
+from backend.tools import execute_python_code, read_local_file, write_local_file
 
 load_dotenv()
 
@@ -73,14 +70,39 @@ prompt = hub.pull("hwchase17/openai-tools-agent")
 agent = create_tool_calling_agent(llm, tools, prompt)
 agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True)
 
-# 5. 异步生成器 (逻辑保持不变)
-async def run_code_review_stream(target_file: str):
-    query = f"任务：审查并修复 {target_file}。请先读取文件，运行它查看报错，然后根据规范进行修复并写回文件。"
+# 5. 生成审查提示词
+def build_review_query(target_file: str, review_context: dict | None = None) -> str:
+    review_context = review_context or {}
+    file_patch = review_context.get("patch")
+    source = review_context.get("source", "local")
+
+    instructions = [
+        f"任务：审查并修复文件 {target_file}。",
+        "必须先调用 read_local_file 读取完整文件内容。",
+        "随后调用 search_coding_standards 检索最相关的团队规范，再结合代码上下文进行审查。",
+        "如果文件是可直接运行的 Python 文件，可以调用 execute_python_code 观察运行报错；如果不是 Python 文件，则以静态审查为主，不要强行执行。",
+        "当你确认有必要修复时，调用 write_local_file 将修复后的完整内容写回原文件。",
+        "最后请给出简洁总结，包含：发现的问题、修复动作、是否已经写回文件。",
+    ]
+
+    if source == "github_pr":
+        instructions.append("当前任务来自 GitHub Pull Request，请优先关注本次变更相关的问题，避免进行无关的大规模重构。")
+
+    if file_patch:
+        instructions.append("下面是本次 Pull Request 中该文件的 patch，请优先审查这些变更附近的逻辑：")
+        instructions.append(file_patch)
+
+    return "\n".join(instructions)
+
+
+async def run_code_review_stream(target_file: str, review_context: dict | None = None):
+    query = build_review_query(target_file, review_context)
     async for event in agent_executor.astream_events({"input": query}, version="v1"):
         kind = event["event"]
         if kind == "on_chat_model_stream":
             content = event["data"]["chunk"].content
-            if content: yield {"type": "thought", "content": content}
+            if content:
+                yield {"type": "thought", "content": content}
         elif kind == "on_tool_start":
             yield {"type": "tool", "content": f"\n🛠️ 正在调用工具: {event['name']}...\n"}
         elif kind == "on_tool_end":

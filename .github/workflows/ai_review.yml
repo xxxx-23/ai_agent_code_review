@@ -5,6 +5,10 @@ on:
   pull_request:
     types: [opened, synchronize]
 
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
   review:
     runs-on: ubuntu-latest
@@ -15,17 +19,38 @@ jobs:
           fetch-depth: 0 # 获取完整历史以提取 Diff
 
       - name: 发送数据到 AI 后端
-        # 注意：这里的 URL 需要是你服务器的公网地址或 ngrok 地址
+        env:
+          AI_REVIEW_WEBHOOK_URL: ${{ secrets.AI_REVIEW_WEBHOOK_URL }}
+          GITHUB_WEBHOOK_SECRET: ${{ secrets.GITHUB_WEBHOOK_SECRET }}
         run: |
-          curl -X POST "https://untritely-nonoptimistic-cannon.ngrok-free.dev/api/github/webhook" \
-          -H "Content-Type: application/json" \
-          -d '{
+          PAYLOAD=$(cat <<EOF
+          {
             "action": "${{ github.event.action }}",
             "number": ${{ github.event.number }},
             "repository": { "full_name": "${{ github.repository }}" },
             "pull_request": {
               "title": "${{ github.event.pull_request.title }}",
               "base_ref": "${{ github.event.pull_request.base.ref }}",
-              "head_ref": "${{ github.event.pull_request.head.ref }}"
+              "head_ref": "${{ github.event.pull_request.head.ref }}",
+              "head_sha": "${{ github.event.pull_request.head.sha }}"
             }
-          }'
+          }
+          EOF
+          )
+
+          export PAYLOAD
+          SIGNATURE=$(python3 - <<'PY'
+          import hashlib
+          import hmac
+          import os
+
+          payload = os.environ["PAYLOAD"].encode("utf-8")
+          secret = os.environ["GITHUB_WEBHOOK_SECRET"].encode("utf-8")
+          print("sha256=" + hmac.new(secret, payload, hashlib.sha256).hexdigest())
+          PY
+          )
+
+          curl -X POST "$AI_REVIEW_WEBHOOK_URL" \
+          -H "Content-Type: application/json" \
+          -H "X-Hub-Signature-256: $SIGNATURE" \
+          -d "$PAYLOAD"
